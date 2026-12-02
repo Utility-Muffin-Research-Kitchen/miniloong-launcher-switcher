@@ -18,12 +18,11 @@
 # straight back on. Cleared, it stayed off. AveyondFly/distribution_rocknix#6
 # reports the same after AURKNIX, "not consistently", which fits.
 #
-# The vendor kernel reads every non-volatile RK817 register into its regmap
-# cache at probe, these two included, and the notifier reads the cache. So
-# the clear goes through the driver's own debug node, which writes chip and
-# cache together. A plain i2cset clears the chip but leaves this boot's
-# Shutdown restoring the old values; it is only the fallback when the node
-# is missing, and fixes the boots after this one.
+# Both registers sit in the fuel-gauge range the vendor driver treats as
+# volatile (0x50-0xb0), so the notifier reads the chip and a clear at boot
+# already counts for this boot's power-off. The clear goes through the
+# driver's own debug node, /sys/rk8xx/rk8xx_dbg, as the driver writes; a
+# plain i2cset is the fallback when the node is missing.
 
 DT_COMPATIBLE="${UMRK_RK817_DT_COMPATIBLE:-/proc/device-tree/compatible}"
 I2C_DEVICES="${UMRK_RK817_I2C_DEVICES:-/sys/bus/i2c/devices}"
@@ -99,7 +98,7 @@ log "found SAVE0 ($SAVE0)=$before0 SAVE1 ($SAVE1)=$before1 on i2c-$BUS $ADDR, le
 if clear_through_driver; then
     via="$DBG_NODE"
 elif clear_over_i2c; then
-    via="i2cset (no driver node: this boot's power-off may still restore the old values)"
+    via="i2cset (no driver node)"
 else
     log "clear failed; Shutdown may turn the unit back on"
     exit 0
