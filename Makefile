@@ -13,7 +13,7 @@ PLATFORM_DIR := $(SYSTEM_DIR)/platforms/$(PLATFORM_ID)
 BUNDLE_DIR := $(PLATFORM_DIR)/launcher
 
 .PHONY: help sd-payload sd-payload-marked \
-        runtime-env-fixtures release-version-test mount-stub-test storage-repair-test power-transition-test stock-handoff-test pulseaudio-supervisor-test shutdown-pause-test compositor-card-test wifi-resume-test usb-adb-test \
+        runtime-env-fixtures release-version-test mount-stub-test storage-repair-test power-transition-test stock-handoff-test pulseaudio-supervisor-test shutdown-pause-test compositor-card-test wifi-resume-test usb-adb-test rk817-save-test \
         bundled-themes-test boot-animation-test \
         adb-install-wrapper adb-uninstall-wrapper \
         adb-stage-sd-bundle adb-stage-sd-bundle-no-marker \
@@ -42,6 +42,7 @@ help:
 	@echo "  make boot-animation-test                validate uninstall restores the stock boot animation"
 	@echo "  make compositor-card-test               validate Weston never keeps an SD card from closing"
 	@echo "  make usb-adb-test                       validate the ADB pin and USB gadget start at boot"
+	@echo "  make rk817-save-test                    validate the RK817 POWER_EN_SAVE clear at boot"
 	@echo ""
 	@echo "Payload assembly and ADB staging live in Leaf: 'make -C ../Leaf stage-jawaka'."
 
@@ -50,6 +51,10 @@ runtime-env-fixtures:
 
 release-version-test:
 	@python3 tests/test_release_version.py
+
+rk817-save-test:
+	@sh -n device/mlp1/platform.d/01-rk817-power-en-save.sh
+	@python3 tests/test_rk817_power_en_save.py
 
 wifi-resume-test:
 	@sh -n device/mlp1/platform.d/00-wifi-dhcpv4.sh device/umrk-leaf-session
