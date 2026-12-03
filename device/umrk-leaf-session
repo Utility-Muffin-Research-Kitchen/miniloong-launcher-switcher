@@ -814,6 +814,32 @@ EOF
         ln -sf poweroff "$LOONG_POWER_HANDOFF_DIR/reboot"
 }
 
+# loong_power reads its auto-sleep policy from this file. Without it the daemon
+# runs its built-in auto-sleep, which sees no input once Jawaka grabs the pads,
+# so it dims and suspends the device mid-game. record/config/ is not always
+# there: a new unit on 1.4.0.52 had only record/index/ (Leaf#118). Seed the
+# policy jawakad keeps (stock auto-sleep off) so loong_power starts with it;
+# jawakad finds it in sync and needs no restart. An existing file is left alone.
+LOONG_POWER_CFG=/oem/loong/record/config/loong_power.cfg
+LOONG_POWER_CFG_OFF='{"autoOffLight":"20","hibernateDisable":"1","screenLockDisable":"1","screenLockTimeout":"0","standbyMuteDisable":"0"}'
+seed_loong_power_cfg() {
+    [ -s "$LOONG_POWER_CFG" ] && return 0
+    cfg_dir="${LOONG_POWER_CFG%/*}"
+    cfg_tmp="$LOONG_POWER_CFG.umrk.$$"
+    # start_pulseaudio_if_needed leaves the session on umask 077; stock keeps
+    # this folder at 0755 and its files at 0644.
+    if { [ -d "$cfg_dir" ] || { mkdir -p "$cfg_dir" && chmod 755 "$cfg_dir"; }; } 2>/dev/null &&
+        printf '%s\n' "$LOONG_POWER_CFG_OFF" >"$cfg_tmp" 2>/dev/null &&
+        chmod 644 "$cfg_tmp" 2>/dev/null &&
+        mv -f "$cfg_tmp" "$LOONG_POWER_CFG" 2>/dev/null; then
+        log_msg "seeded $LOONG_POWER_CFG with stock auto-sleep off"
+        return 0
+    fi
+    rm -f "$cfg_tmp" 2>/dev/null || true
+    log_msg "could not seed $LOONG_POWER_CFG; jawakad will retry"
+    return 1
+}
+
 # stop_owned_process NAME PIDFILE [POLLS]: POLLS x 50 ms grace before SIGKILL.
 stop_owned_process() {
     name="$1"
@@ -1906,7 +1932,8 @@ leaf_start() {
     else
         log_msg "loong_power low-battery handoff unavailable"
     fi
-    start_owned_loong loong_power /oem/loong/record/config/loong_power.cfg "$OWNED_POWER_PID"
+    seed_loong_power_cfg || true
+    start_owned_loong loong_power "$LOONG_POWER_CFG" "$OWNED_POWER_PID"
     log_msg "skipping loong_light; Jawaka owns LED ring in Leaf mode"
     run_platform_hooks
     kill_stale_custom_launcher
