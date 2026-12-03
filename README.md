@@ -71,7 +71,10 @@ boot animation before returning to `S50loong`. A
 skips the Leaf transition and keeps the stock boot animation restored.
 
 After the boot splash handoff, Leaf starts PulseAudio, `loong_power`, and
-`loong_light`, then Jawaka. Jawaka's
+`loong_light`, then Jawaka. If `/oem/loong/record/config/loong_power.cfg` is
+missing, the session first writes one with stock auto-sleep off: without it
+`loong_power` runs its built-in auto-sleep, which never sees input while Jawaka
+holds the pads. Jawaka's
 `Exit to Stock` menu item writes a tmpfs sentinel; the session cleans up
 Leaf-owned processes and exits, allowing the same boot to continue into stock.
 
